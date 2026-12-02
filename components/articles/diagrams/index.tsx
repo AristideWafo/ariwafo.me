@@ -315,3 +315,151 @@ export function CatalogGap() {
     </Figure>
   );
 }
+
+// The figures below use a 760-wide canvas so they render near 1:1 in the article column.
+
+export function ProgressiveLoading() {
+  const stages: [string, string[], string][] = [
+    ["Discovery", ["name + description", "~100 tokens per skill", "loaded for every skill"], "always in context"],
+    ["Execution", ["full SKILL.md", "kept under 500 lines", "only the activated skill"], "only when activated"],
+    ["On demand", ["scripts/, references/", "read when a step needs it", "never preloaded"], "only when a step runs"],
+  ];
+  return (
+    <Figure title="Progressive loading in the open Agent Skills format" w={760} h={200}>
+      {stages.map(([t, sub, cost], i) => (
+        <g key={t}>
+          <Box x={10 + i * 270} y={20} w={196} h={100} title={t} sub={sub} hl={i === 0} left />
+          <text x={108 + i * 270} y={146} textAnchor="middle" fontSize="11" fill={C.sub}>{cost}</text>
+        </g>
+      ))}
+      <Line d="M206 70H278" label="relevant?" lx={242} ly={60} anchor="middle" />
+      <Line d="M476 70H548" label="needs it?" lx={512} ly={60} anchor="middle" />
+      <text x={380} y={186} textAnchor="middle" fontSize="12" fontWeight="600" fill={C.text}>Thousands of skills fit because only discovery is paid for all of them</text>
+    </Figure>
+  );
+}
+
+export function SkillGovernance() {
+  const tiers: [string, string[], boolean?][] = [
+    ["Domain", ["one team's workflows", "peer review + CI"]],
+    ["Core", ["reused across the org", "tested by the platform team"]],
+    ["Always-on", ["~100 skills, on by default", "curated, general purpose"], true],
+  ];
+  const layers = ["enterprise", "team", "repository", "directory", "user", "override"];
+  return (
+    <Figure title="One repository, three maturity tiers, one CLI to every agent" w={760} h={470}>
+      <Box x={10} y={60} w={150} h={252} title="Teams" sub={["author and own", "their skills"]} />
+      {["author", "promote", "curate"].map((l, i) => (
+        <Line key={l} d={`M160 ${96 + i * 90}H268`} label={l} lx={205} ly={88 + i * 90} anchor="middle" />
+      ))}
+      <rect x={250} y={20} width={260} height={310} fill="none" stroke={C.line} strokeWidth="1.5" />
+      <text x={380} y={44} textAnchor="middle" fontSize="13" fontWeight="600" fill={C.text}>One skills repo (Git)</text>
+      {tiers.map(([t, sub, hl], i) => (
+        <Box key={t} x={270} y={60 + i * 90} w={220} h={72} title={t} sub={sub} hl={hl} />
+      ))}
+      <Line d="M510 186H578" hl label="ships" lx={544} ly={176} anchor="middle" />
+      <Box x={580} y={120} w={170} h={132} title="aifx CLI" sub={["skills + plugins", "auth, MCP tools", "agent config", "observability"]} hl />
+      <Line d="M665 252V290" />
+      <Box x={580} y={292} w={170} h={72} title="Agent environments" sub={["Claude Code, Codex,", "OpenCode"]} />
+      <text x={10} y={398} fontSize="12" fontWeight="600" fill={C.text}>aifx merges six configuration layers, broadest first</text>
+      {layers.map((l, i) => (
+        <Box key={l} x={10 + i * 124} y={412} w={116} h={40} title={l} soft />
+      ))}
+    </Figure>
+  );
+}
+
+export function SkillEvaluation() {
+  const steps: [string, string[], boolean?][] = [
+    ["spec.md", ["goal, outputs, allowed tools", "target agents and models"]],
+    ["Skill Workshop", ["generates SKILL.md + test prompts", "regenerated as models change"], true],
+    ["Linter", ["numbered steps, concrete commands", "explicit failure recovery"]],
+    ["Scenario evals", ["5% golden cases, mocked tools", "80% real prompts, trajectory", "15% graded by the author"]],
+    ["Ablation", ["same prompts, with vs without", "blind comparison"]],
+  ];
+  const ys = [20, 110, 200, 290, 398];
+  const hs = [64, 64, 64, 82, 64];
+  const bars: [string, number, number, string][] = [
+    ["Tool calls", 100, 113, "+13%"],
+    ["Tool errors", 1, 6, "6×"],
+    ["Duration", 100, 131, "+31%"],
+  ];
+  return (
+    <Figure title="From spec to rollout: every skill has to earn its place" w={760} h={580}>
+      {steps.map(([t, sub, hl], i) => (
+        <g key={t}>
+          <Box x={10} y={ys[i]} w={280} h={hs[i]} title={t} sub={sub} hl={hl} left />
+          <Line d={`M150 ${ys[i] + hs[i]}V${(ys[i + 1] ?? 488) - 2}`} />
+        </g>
+      ))}
+      <Box x={10} y={488} w={280} h={50} title="Roll out, or retire the skill" hl />
+      <text x={305} y={322} fontSize="11" fill={C.sub}>isolated runs: Minion, AES, devpods</text>
+      <text x={305} y={342} fontSize="11" fill={C.sub}>70–90% pass beats a suspicious 100%</text>
+
+      <Line d="M290 430H328" hl />
+      <rect x={330} y={370} width={420} height={190} fill="none" stroke={C.line} strokeWidth="1.5" />
+      <text x={346} y={394} fontSize="13" fontWeight="600" fill={C.text}>Ablation: data-warehouse skill</text>
+      <rect x={346} y={406} width={12} height={8} fill={C.hl} />
+      <text x={364} y={414} fontSize="11" fill={C.sub}>with skill</text>
+      <rect x={440} y={406} width={12} height={8} fill={C.line} />
+      <text x={458} y={414} fontSize="11" fill={C.sub}>without (lower is better)</text>
+      {bars.map(([label, withV, without, delta], i) => {
+        const y = 442 + i * 34;
+        const max = Math.max(withV, without);
+        return (
+          <g key={label}>
+            <text x={346} y={y} fontSize="11" fill={C.text}>{label}</text>
+            <rect x={440} y={y - 12} width={(230 * withV) / max} height={8} fill={C.hl} />
+            <rect x={440} y={y - 2} width={(230 * without) / max} height={8} fill={C.line} />
+            <text x={680} y={y + 5} fontSize="11" fill={C.sub}>{delta}</text>
+          </g>
+        );
+      })}
+      <text x={346} y={542} fontSize="12" fontWeight="600" fill={C.text}>With-skill run won 87% of blind comparisons</text>
+    </Figure>
+  );
+}
+
+export function AgentCost() {
+  const moves: [string, string, string[]][] = [
+    ["deterministic", "Code Mode: scripts call the tool gateway", ["100+ MCP tool definitions = 50–70k tokens", "before the first prompt; scripts return results only"]],
+    ["research", "Sub-agent on a cheaper model", ["runs elsewhere, returns a bounded summary", "tracing skill: −46% cost per invocation"]],
+    ["always needed", "Script runs when the skill loads", ["data fetched without an extra model turn", "research skill: −32% average cost"]],
+    ["polling", "Background agent on a cheaper model", ["watches PR and CI status off the main session", "polling was ~1/3 of spend in the top-20 sessions"]],
+  ];
+  return (
+    <Figure title="Fewer LLM calls, not just cheaper ones" w={760} h={460}>
+      <Box x={10} y={20} w={170} h={418} title="Main agent session" sub={["expensive model", "keeps only the reasoning"]} hl />
+      {moves.map(([label, t, sub], i) => {
+        const y = 20 + i * 110;
+        return (
+          <g key={t}>
+            <Line d={`M180 ${y + 44}H288`} label={label} lx={234} ly={y + 36} anchor="middle" />
+            <Box x={290} y={y} w={460} h={88} title={t} sub={sub} left />
+          </g>
+        );
+      })}
+    </Figure>
+  );
+}
+
+export function PapercutLoop() {
+  return (
+    <Figure title="Production friction becomes the next eval case" w={760} h={360}>
+      <Box x={10} y={40} w={190} h={80} title="Agent runs a skill" sub={["any skill"]} />
+      <Line d="M200 80H283" label="friction" lx={242} ly={72} anchor="middle" />
+      <Box x={285} y={40} w={190} h={80} title="log-papercut" sub={["tried / expected / got", "suggested fix"]} hl />
+      <Line d="M475 80H558" />
+      <Box x={560} y={40} w={190} h={80} title="Dashboard" sub={["grouped by skill"]} />
+      <Line d="M655 120V258" label="triage" lx={667} ly={194} />
+      <Box x={560} y={260} w={190} h={80} title="Root cause + fix" sub={["owning team"]} />
+      <Line d="M560 300H477" />
+      <Box x={285} y={260} w={190} h={80} title="Evals + regressions" sub={["the failure becomes a test"]} soft />
+      <Line d="M285 300H202" />
+      <Box x={10} y={260} w={190} h={80} title="Release the fix" sub={["back to every agent"]} />
+      <Line d="M105 260V122" hl label="next run" lx={117} ly={194} />
+      <Box x={285} y={150} w={190} h={56} title="Human feedback" sub={["rejected or reworked PRs"]} dashed />
+      <Line d="M380 206V258" dashed />
+    </Figure>
+  );
+}
