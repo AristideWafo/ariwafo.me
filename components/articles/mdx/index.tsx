@@ -1,6 +1,6 @@
 import type { MDXComponents } from "mdx/types";
 import { CodeBlock } from "../CopyButton";
-import { AccessModels, AgenticFlow, CatalogGap, ControlEvidence, ControlLayers, DnsFailoverFlow, PrivateNetwork, SessionSequence, WorkflowStates } from "../diagrams";
+import { AccessModels, AgentCost, AgenticFlow, CatalogGap, ControlEvidence, ControlLayers, DnsFailoverFlow, PapercutLoop, PrivateNetwork, ProgressiveLoading, SessionSequence, SkillEvaluation, SkillGovernance, WorkflowStates } from "../diagrams";
 import { Callout } from "./Callout";
 import { TLDR } from "./TLDR";
 
@@ -13,6 +13,7 @@ export const mdxComponents: MDXComponents = {
   ),
   pre: CodeBlock, Callout, TLDR, AccessModels, SessionSequence, ControlEvidence, PrivateNetwork, DnsFailoverFlow,
   AgenticFlow, ControlLayers, WorkflowStates, CatalogGap,
+  ProgressiveLoading, SkillGovernance, SkillEvaluation, AgentCost, PapercutLoop,
 };
 
 /** Links to an article that is not published yet render as plain text with its date, not a 404. */
