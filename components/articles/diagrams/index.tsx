@@ -321,7 +321,7 @@ export function CatalogGap() {
 export function ProgressiveLoading() {
   const stages: [string, string[], string][] = [
     ["Discovery", ["name + description", "~100 tokens per skill", "loaded for every skill"], "always in context"],
-    ["Execution", ["full SKILL.md", "kept under 500 lines", "only the activated skill"], "only when activated"],
+    ["Execution", ["SKILL.md body", "kept under 500 lines", "only the activated skill"], "only when activated"],
     ["On demand", ["scripts/, references/", "read when a step needs it", "never preloaded"], "only when a step runs"],
   ];
   return (
@@ -342,7 +342,7 @@ export function ProgressiveLoading() {
 export function SkillGovernance() {
   const tiers: [string, string[], boolean?][] = [
     ["Domain", ["one team's workflows", "peer review + CI"]],
-    ["Core", ["reused across the org", "tested by the platform team"]],
+    ["Core", ["widely used", "platform team reviews"]],
     ["Always-on", ["~100 skills, on by default", "curated, general purpose"], true],
   ];
   const layers = ["enterprise", "team", "repository", "directory", "user", "override"];
@@ -423,13 +423,13 @@ export function SkillEvaluation() {
 export function AgentCost() {
   const moves: [string, string, string[]][] = [
     ["deterministic", "Code Mode: scripts call the tool gateway", ["100+ MCP tool definitions = 50–70k tokens", "before the first prompt; scripts return results only"]],
-    ["research", "Sub-agent on a cheaper model", ["runs elsewhere, returns a bounded summary", "tracing skill: −46% cost per invocation"]],
-    ["always needed", "Script runs when the skill loads", ["data fetched without an extra model turn", "research skill: −32% average cost"]],
-    ["polling", "Background agent on a cheaper model", ["watches PR and CI status off the main session", "polling was ~1/3 of spend in the top-20 sessions"]],
+    ["lookups", "Sub-agent on a cheaper model", ["runs elsewhere, returns a bounded summary", "tracing skill: −46% cost per invocation"]],
+    ["always needed", "Script runs when the skill loads", ["data fetched without an extra model turn", "search skill: 4 turns → 3, −32% cost"]],
+    ["polling", "Background agent on a cheaper model", ["watches pull request status off the main session", "polling was ~1/3 of spend in the top-20 sessions"]],
   ];
   return (
     <Figure title="Fewer LLM calls, not just cheaper ones" w={760} h={460}>
-      <Box x={10} y={20} w={170} h={418} title="Main agent session" sub={["expensive model", "keeps only the reasoning"]} hl />
+      <Box x={10} y={20} w={170} h={418} title="Main agent session" sub={["expensive model"]} hl />
       {moves.map(([label, t, sub], i) => {
         const y = 20 + i * 110;
         return (

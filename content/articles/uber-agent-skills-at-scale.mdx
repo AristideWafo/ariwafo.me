@@ -17,7 +17,7 @@ AI agents are gradually becoming part of everyday enterprise workflows. However,
 
 This is precisely the challenge addressed by Uber Engineering in its article published on November 23, 2026: [How Uber Evals 1 Million Agent Skill Invocations a Month](https://www.uber.com/us/en/blog/optimizing-ubers-agent-skills/).
 
-In just one year, Uber went from a single skill in October 2025 to more than 5,000 skills in its internal marketplace (5,300+ by November, per the post's growth chart). In a single month, its agents invoked skills more than one million times.
+In just one year, Uber went from a single skill in October 2025 to more than 5,000 skills in its internal marketplace (5,300+ by November, per the post's growth chart). In a single month, its agents invoked skills more than one million times. And skills are not only for engineers: Uber also uses them for merchant support and metrics retrieval.
 
 Behind these numbers is more than a growing collection of `SKILL.md` files. Uber has built an engineering system to industrialize Agent Skills. I group it here into five themes, which are my framing rather than Uber's: distribution and governance, measurement, evaluation, efficiency, and continuous improvement.
 
@@ -25,9 +25,9 @@ Let's break down what makes this approach interesting.
 
 ## 1. A skill should encapsulate a workflow, not just enrich a prompt
 
-Uber opens with a line from Shyam Sankar: "the atomic unit of the enterprise is the workflow." A skill packages one such workflow.
+In its "What Is a Skill" section, Uber quotes Shyam Sankar: "the atomic unit of the enterprise is the workflow." A skill packages one such workflow.
 
-The skill itself is not an Uber invention. It follows the open [Agent Skills](https://agentskills.io) format, popularized by Anthropic with Claude Code and adopted by Codex, OpenCode, Cursor and others; Uber's post links to the specification for the details. A skill is a directory containing:
+The skill itself is not an Uber invention. It follows the open [Agent Skills](https://agentskills.io) format, popularized by Anthropic with Claude Code and adopted by Codex, OpenCode, Cursor and others; Uber's post links to the specification for the details, and Uber runs the same skills in Claude Code, Codex, OpenCode and Cursor. A skill is a directory containing:
 
 - A `SKILL.md` file describing the workflow and instructions.
 - Scripts to execute deterministic operations.
@@ -38,7 +38,7 @@ The goal is to enable an agent to execute a specific process reliably, whether t
 The format also defines how context is managed. Instead of loading everything into the model upfront, an agent loads a skill in three stages:
 
 1. **Discovery:** Only the skill's name and description are loaded, approximately 100 tokens. This allows the agent to determine whether the skill is relevant.
-2. **Execution:** The full instructions are loaded only when the skill runs. The body is kept under 500 lines.
+2. **Execution:** The `SKILL.md` body is loaded only when the skill runs, and is kept under 500 lines.
 3. **On-demand loading:** Scripts and reference documents are accessed only when the workflow actually requires them.
 
 This progressive loading is what makes it possible to offer thousands of skills without constantly overwhelming the agent's context window.
@@ -79,6 +79,8 @@ The idea is straightforward: developers can move between Claude Code, Codex, Ope
 
 `aifx` also merges six configuration layers: enterprise, team or program, repository, current directory, user, and local override. Later layers add plugins and never remove them.
 
+With thousands of skills, finding the right one becomes a problem of its own. Uber addresses it with a `find-skills` skill, a quality score for each skill, and an internal context graph that can answer questions such as "give me the skills my peers are using that I'm not."
+
 **What works well:** Uber separates skill creation from skill distribution. Teams can independently develop their own workflows, while the platform provides shared standards, governance, and portability.
 
 <SkillGovernance />
@@ -95,7 +97,7 @@ The process starts with a specification (`spec.md`) defining:
 
 - The skill's objective.
 - Expected outputs.
-- Allowed and prohibited actions and tools.
+- Required or forbidden tool actions.
 - Target agents and models.
 
 Based on this specification, Skill Workshop generates the `SKILL.md` file and test prompts. These components can be regenerated as models and execution environments evolve.
@@ -110,13 +112,15 @@ For example, the linter checks whether steps are numbered, whether instructions 
 
 ### Evaluations based on realistic scenarios
 
-Uber recommends building evaluation datasets using three categories of test cases:
+Uber's guidance for an eval suite uses three categories of test cases:
 
 - **5% golden cases:** Fixed inputs and expected outputs, using mocked tools.
 - **80% real-world prompts:** Evaluations focus on the agent's execution trajectory. Did it call the correct tools, in the correct order?
 - **15% author-evaluated cases:** Scenarios manually assessed by the skill author.
 
-These evaluations run in isolated environments, including Minion, AES, and devpods. This helps identify hidden dependencies on the developer's local machine.
+These evaluations run in isolated environments, including Minion, AES, and devpods. These clean-room runs did expose skills that only worked on a developer's laptop.
+
+Trajectory evals check the path the agent took, not the final outcome. When an LLM grades the results, it works best with a human-annotated set to calibrate against.
 
 Another interesting observation: Uber explains that a success rate between 70% and 90% can be more informative than a suspiciously perfect 100%. A perfect score may simply indicate that the test suite does not cover enough real-world variations.
 
@@ -126,7 +130,7 @@ Uber does not assume that adding a skill automatically improves an agent's perfo
 
 The company replays the same prompts with and without the skill, then compares the results through blind evaluations.
 
-This approach helps identify skills that are unnecessary, overly verbose, or no longer useful as models improve.
+This approach helps identify skills that are unnecessary, overly verbose, or no longer useful as models improve. As models get better, more words can even reduce performance, so Uber also tests removing words from skills.
 
 One particularly interesting example involves a skill used to query data warehouses:
 
@@ -135,17 +139,19 @@ One particularly interesting example involves a skill used to query data warehou
 - They took 31% longer to complete.
 - The version using the skill won 87% of blind comparisons.
 
+This is not an isolated case: in a majority of cases, skills made the session more successful and cost less.
+
 **What works well:** Uber measures the actual value of a skill instead of assuming that its presence automatically improves agent performance.
 
 <SkillEvaluation />
 
-## 4. Agent economics: replace LLM calls with code whenever possible
+## 4. Agent economics: use code when you can, cheaper models when you can't
 
 Another major lesson concerns cost optimization.
 
 Uber tracks skill usage, retention, cost, latency, and errors through twelve metrics collected using OpenTelemetry.
 
-Importantly, the company states that it does not collect prompt text or file contents in these telemetry events.
+Importantly, the company states that it does not collect prompt text or file contents in these telemetry events. The cost of a skill is measured from snapshots taken around each skill call and averaged per day per skill, so every change can be compared before and after.
 
 One problem Uber identified concerns traditional MCP tool installations.
 
@@ -159,7 +165,7 @@ The principle is simple:
 
 For example, running a query and reading the response, reading and sending Slack messages, searching remote code, or reading and sending email can be executed through utility scripts that interact with Uber's tool gateway.
 
-The agent then receives only the information it needs, instead of loading every tool definition and processing every intermediate result within its own context.
+The agent then receives only the information it needs, instead of loading every tool definition and processing every intermediate result within its own context. Uber estimates the difference for a 50-row query at about 1.4 million tokens with an installed tool server versus about 900 with code. To keep it that way, `.mcp.json` files are blocked in skills and plugins.
 
 Uber identifies three additional optimization techniques.
 
@@ -193,7 +199,7 @@ The final mechanism is particularly interesting: Uber has given its agents the a
 
 The company developed an always-on skill called `log-papercut`.
 
-Whenever an agent encounters friction, it can generate a structured report describing:
+Whenever an agent notices it is struggling, it can generate a structured report describing:
 
 - What it was trying to accomplish.
 - What it expected to happen.
@@ -202,13 +208,13 @@ Whenever an agent encounters friction, it can generate a structured report descr
 
 These reports, called *papercuts*, are grouped in a dashboard by skill. Teams can then analyze them, identify root causes, implement fixes, run evaluations, and check for regressions.
 
-In just three months, agents reported thousands of papercuts, leading to hundreds of concrete fixes.
+In just three months, agents reported thousands of papercuts, and hundreds have been fixed.
 
 The examples are very practical:
 
 - Parallel sessions accidentally modifying the same temporary file.
-- A skill sending seconds to an API that expected milliseconds.
-- A tool returning an incorrect property without raising an error.
+- A deployment skill telling the agent to pass epoch seconds where the API expects milliseconds.
+- A configuration lookup skill returning a different property, with no error, when the requested key did not exist.
 - An agent waiting for CI checks on a repository that has none, repeating the same 404 until it timed out.
 
 Uber also complements this mechanism with human feedback.
@@ -243,9 +249,11 @@ The model should be used where its intelligence actually creates value: understa
 
 Execution traces, failures, papercuts, and user feedback should directly contribute to new evaluations and skill improvements.
 
+Uber is also candid about what remains hard: evaluating workflows that run rarely, matter a lot, and are hard to judge.
+
 Finally, Uber's next steps are particularly ambitious.
 
-The company plans to explore A/B testing and canary deployments for skills, model-specific skill compilation, indexing execution traces for evals, skill recommendations, and ultimately a unified task router capable of directing requests to the right agent, skills, and context.
+The company plans to explore A/B testing and canary deployments for skills, model-specific skill compilation, indexing execution traces for evals, skill recommendations, and ultimately a task router capable of directing requests to the right agent, skills, and context.
 
 ## Conclusion
 
