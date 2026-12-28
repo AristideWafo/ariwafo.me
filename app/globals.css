@@ -161,7 +161,29 @@
     transform-origin: center;
   }
 
+  /* Looping overlays of the article diagrams; invisible at rest. */
+  .fig-flow,
+  .fig-glow {
+    opacity: 0;
+  }
+
+  .fig-flow {
+    stroke-dasharray: 25 200;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    .fig-flow {
+      animation: fig-flow 6s linear infinite;
+    }
+
+    .fig-glow {
+      animation: fig-glow 6s ease-in-out infinite;
+    }
+
+    .fig-anim:has(.fig-pause:checked) :is(.fig-flow, .fig-glow) {
+      animation-play-state: paused;
+    }
+
     @supports (d: path("M0 0")) {
       .fig-flex {
         animation: fig-flex 3.5s ease-in-out infinite alternate;
@@ -199,6 +221,34 @@
     from {
       opacity: 0;
       transform: scale(0.3);
+    }
+  }
+
+  @keyframes fig-flow {
+    from {
+      opacity: 1;
+      stroke-dashoffset: 25;
+    }
+    18% {
+      opacity: 1;
+      stroke-dashoffset: -100;
+    }
+    19%,
+    to {
+      opacity: 0;
+      stroke-dashoffset: -100;
+    }
+  }
+
+  @keyframes fig-glow {
+    from,
+    24%,
+    to {
+      opacity: 0;
+    }
+    5%,
+    14% {
+      opacity: 1;
     }
   }
 

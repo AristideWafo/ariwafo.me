@@ -12,10 +12,18 @@ const C = {
 };
 const font: CSSProperties = { fontFamily: "var(--font-mono, ui-monospace, monospace)" };
 
-function Figure({ title, w, h, children }: { title: string; w: number; h: number; children: ReactNode }) {
+function Figure({ title, w, h, animated, children }: { title: string; w: number; h: number; animated?: boolean; children: ReactNode }) {
   return (
-    <figure className="not-prose my-8">
-      <p className="mb-3 font-semibold">{title}</p>
+    <figure className={animated ? "fig-anim not-prose my-8" : "not-prose my-8"}>
+      <div className="mb-3 flex items-start justify-between gap-4">
+        <p className="font-semibold">{title}</p>
+        {animated && (
+          <label className="label flex shrink-0 cursor-pointer items-center gap-2 pt-1 motion-reduce:hidden">
+            <input type="checkbox" className="fig-pause accent-primary" aria-label={`Pause animation: ${title}`} />
+            Pause
+          </label>
+        )}
+      </div>
       <div className="overflow-x-auto">
         <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={title} className="h-auto w-full min-w-[560px]" style={font}>
           <defs>
@@ -460,6 +468,179 @@ export function PapercutLoop() {
       <Line d="M105 260V122" hl label="next run" lx={117} ly={194} />
       <Box x={285} y={150} w={190} h={56} title="Human feedback" sub={["rejected or reworked PRs"]} dashed />
       <Line d="M380 206V258" dashed />
+    </Figure>
+  );
+}
+
+// Animated figures: `at` is the second of the 6s loop when the element lights up.
+// Both overlays are invisible at rest, so reduced motion leaves a plain diagram.
+const Flow = ({ d, at }: { d: string; at: number }) => (
+  <path d={d} pathLength={100} className="fig-flow" fill="none" stroke={C.hl} strokeWidth="4" style={{ animationDelay: `${at}s` }} />
+);
+const Glow = ({ x, y, w, h, at }: { x: number; y: number; w: number; h: number; at: number }) => (
+  <rect x={x} y={y} width={w} height={h} className="fig-glow" fill="none" stroke={C.hl} strokeWidth="3" style={{ animationDelay: `${at}s` }} />
+);
+
+export function VerifyLoop() {
+  const boxes: [number, number, string, string, boolean?][] = [
+    [10, 20, "Write code", "one change"],
+    [280, 20, "Run the app", "the real thing"],
+    [550, 20, "Observe", "tests, logs, screenshots"],
+    [550, 160, "Goal met?", "judged on the evidence"],
+    [280, 160, "Diagnose", "what did the run show?"],
+    [550, 300, "Done, with proof", "evidence attached", true],
+  ];
+  const lines = ["M210 55H278", "M480 55H548", "M650 90V158", "M550 195H482", "M280 195H110V92"];
+  return (
+    <Figure title="The agent closes the loop itself, instead of asking you to test" w={760} h={390} animated>
+      {lines.map((d) => <Line key={d} d={d} />)}
+      <Line d="M650 230V298" hl label="yes" lx={662} ly={268} />
+      <text x={515} y={186} textAnchor="middle" fontSize="11" fill={C.sub}>no</text>
+      <text x={122} y={146} fontSize="11" fill={C.sub}>fix and rerun</text>
+      {boxes.map(([x, y, t, sub, hl], i) => (
+        <g key={t}>
+          <Box x={x} y={y} w={200} h={70} title={t} sub={[sub]} hl={hl} />
+          {i < 5 && <Glow x={x} y={y} w={200} h={70} at={i * 1.2} />}
+        </g>
+      ))}
+      {lines.map((d, i) => <Flow key={d} d={d} at={i * 1.2 + 0.5} />)}
+    </Figure>
+  );
+}
+
+export function PlaytestGrid() {
+  const rows: [string, string, number][] = [
+    ["Autopilot", "steers, jumps, tricks", 4],
+    ["Hold one key", "up arrow, nothing else", 2],
+    ["No input", "hands off", 0],
+  ];
+  return (
+    <Figure title="Race wins by control input: holding one key should not win" w={760} h={320} animated>
+      <text x={250} y={24} fontSize="12" fontWeight="600" fill={C.sub}>Four riders, one race each</text>
+      {rows.map(([t, sub, wins], r) => {
+        const y = 40 + r * 84;
+        return (
+          <g key={t}>
+            <text x={10} y={y + 30} fontSize="13" fontWeight="600" fill={C.text}>{t}</text>
+            <text x={10} y={y + 48} fontSize="11" fill={C.sub}>{sub}</text>
+            {[0, 1, 2, 3].map((i) => (
+              <g key={i}>
+                <Box x={250 + i * 92} y={y} w={80} h={64} title={i < wins ? "win" : "loss"} hl={i < wins} dashed={i >= wins} />
+                <Glow x={250 + i * 92} y={y} w={80} h={64} at={(r * 4 + i) * 0.4} />
+              </g>
+            ))}
+            <text x={640} y={y + 37} fontSize="13" fontWeight="600" fill={r === 1 ? C.hl : C.text}>{wins}/4{r === 1 && "  bug"}</text>
+          </g>
+        );
+      })}
+      <text x={10} y={308} fontSize="11" fill={C.sub}>Wins are grouped to the left; columns do not identify a specific rider.</text>
+    </Figure>
+  );
+}
+
+export function AgentContexts() {
+  const rows: [string, string, string, string, string][] = [
+    ["full history", "Parallel explorer", "knows every decision", "A second solution", "compare, keep one"],
+    ["code only", "Independent reviewer", "knows no decisions", "Objections", "free of author bias"],
+    ["one zone each", "Targeted testers", "know their own area", "Reproducible bugs", "or it does not count"],
+  ];
+  return (
+    <Figure title="Choose what each agent knows before choosing how many to run" w={760} h={320} animated>
+      <Box x={10} y={20} w={150} h={280} title="Main session" sub={["owns the goal"]} hl />
+      {rows.map(([label, t, sub, out, outSub], i) => {
+        const y = 20 + i * 100;
+        return (
+          <g key={t}>
+            <Line d={`M160 ${y + 40}H288`} label={label} lx={222} ly={y + 30} anchor="middle" />
+            <Box x={290} y={y} w={200} h={80} title={t} sub={[sub]} />
+            <Line d={`M490 ${y + 40}H548`} />
+            <Box x={550} y={y} w={200} h={80} title={out} sub={[outSub]} soft />
+            <Flow d={`M160 ${y + 40}H288`} at={i * 0.5} />
+            <Glow x={290} y={y} w={200} h={80} at={i * 0.5 + 1.2} />
+            <Flow d={`M490 ${y + 40}H548`} at={i * 0.5 + 2.4} />
+            <Glow x={550} y={y} w={200} h={80} at={i * 0.5 + 3.4} />
+          </g>
+        );
+      })}
+    </Figure>
+  );
+}
+
+export function WorktreeLanes() {
+  const lanes: [string, string, string][] = [
+    ["../app-feature", "branch feature", "port 3001 · db app_feature"],
+    ["../app-refactor", "branch refactor", "port 3002 · db app_refactor"],
+    ["../app-review", "detached, review only", "port 3003 · db app_review"],
+  ];
+  return (
+    <Figure title="One repository, three sessions, nothing shared at runtime" w={760} h={320} animated>
+      <Box x={10} y={20} w={150} h={280} title="Git repository" sub={["one history"]} />
+      <Box x={600} y={20} w={150} h={280} title="Pull request" sub={["CI", "human review", "protected main"]} hl />
+      {lanes.map(([t, branch, env], i) => {
+        const y = 20 + i * 100;
+        const back = i === 2 ? "comments" : "push";
+        return (
+          <g key={t}>
+            <Line d={`M160 ${y + 40}H238`} />
+            <Box x={240} y={y} w={260} h={80} title={t} sub={[branch, env]} />
+            <Line d={`M500 ${y + 40}H598`} label={back} lx={546} ly={y + 30} anchor="middle" />
+            <Flow d={`M160 ${y + 40}H238`} at={i * 0.4} />
+            <Glow x={240} y={y} w={260} h={80} at={i * 0.4 + 1.2} />
+            <Flow d={`M500 ${y + 40}H598`} at={i * 0.9 + 2.6} />
+          </g>
+        );
+      })}
+    </Figure>
+  );
+}
+
+export function ProjectMemory() {
+  const write = "M110 90V204H168";
+  const read = "M590 204H650V92";
+  return (
+    <Figure title="The conversation fades, the files stay" w={760} h={290} animated>
+      <Box x={10} y={20} w={200} h={70} title="Session 1" sub={["decides, tries, fails"]} />
+      <Line d="M210 55H278" dashed />
+      <Box x={280} y={20} w={200} h={70} title="Compaction" sub={["details can be lost"]} dashed />
+      <Line d="M480 55H548" dashed />
+      <Box x={550} y={20} w={200} h={70} title="Session 2" sub={["starts from the files"]} />
+      <rect x={170} y={136} width={420} height={136} fill="none" stroke={C.line} strokeWidth="1.5" />
+      <text x={380} y={160} textAnchor="middle" fontSize="13" fontWeight="600" fill={C.text}>On disk, in the repository</text>
+      <Box x={186} y={176} w={186} h={80} title="CLAUDE.md" sub={["how to work here"]} soft />
+      <Box x={388} y={176} w={186} h={80} title="NOTES.md" sub={["why, and what is next"]} hl />
+      <Line d={write} hl label="writes" lx={98} ly={150} anchor="end" />
+      <Line d={read} hl label="reads" lx={662} ly={150} />
+      <Glow x={10} y={20} w={200} h={70} at={0} />
+      <Flow d={write} at={0.8} />
+      <Glow x={186} y={176} w={186} h={80} at={2} />
+      <Glow x={388} y={176} w={186} h={80} at={2} />
+      <Flow d={read} at={3.2} />
+      <Glow x={550} y={20} w={200} h={70} at={4.3} />
+    </Figure>
+  );
+}
+
+export function LostSave() {
+  const steps: [string, string][] = [
+    ["1. Run finishes", "496,682 points"],
+    ["2. Celebration", "3 s before saving"],
+    ["3. Pause, restart", "the timer stops"],
+    ["4. New run", "best score: 0"],
+  ];
+  return (
+    <Figure title="Four ordinary events, one lost score" w={760} h={250} animated>
+      {steps.map(([t, sub], i) => (
+        <g key={t}>
+          <Box x={10 + i * 194} y={20} w={158} h={76} title={t} sub={[sub]} />
+          {i < 3 && <Line d={`M${168 + i * 194} 58H${202 + i * 194}`} />}
+          {i < 3 && <Flow d={`M${168 + i * 194} 58H${202 + i * 194}`} at={i * 1.4 + 0.8} />}
+          <Glow x={10 + i * 194} y={20} w={158} h={76} at={i * 1.4} />
+        </g>
+      ))}
+      <Line d="M283 96V158" dashed label="never happens" lx={271} ly={132} anchor="end" />
+      <Box x={204} y={160} w={158} h={70} title="Save to disk" sub={["skipped"]} dashed />
+      <Line d="M477 96V158" hl label="the fix" lx={489} ly={132} />
+      <Box x={398} y={160} w={352} h={70} title="Pausing saves a finished run at once" sub={["no window left between finish and save"]} hl />
     </Figure>
   );
 }
