@@ -1,0 +1,205 @@
+---
+title: "Claude Code: 10 Practices to Go from Coding Assistant to Development Agent"
+date: "2026-12-28"
+excerpt: "The difference is not only the model. It is the working environment you build around it: a way to run the app, prove the result, survive a lost session and turn repeated work into automation."
+tags: ["AI", "Agents", "Claude Code", "Developer Experience"]
+---
+
+<TLDR
+  problem="Most of the discussion is about models and benchmarks, while the agent's working environment is left to chance."
+  solution="Ten practices that let Claude Code run the app, verify its own work, split tasks, remember decisions and automate what repeats."
+  result="An agent that can develop a feature, show evidence that it works, and resume after the session that started it is gone."
+/>
+
+Over the past two weeks, I have been trying different ways of using Claude Code in my projects. My main finding: **the difference comes not only from the model, but from the working environment you build around it, especially with the most recent models.**
+
+An agent that writes code is good. An agent that launches the application, tests its behavior, finds its own errors, fixes them and picks the work up again several sessions later is far more interesting.
+
+These ten practices draw on [How I use Claude Code to build apps](https://x.com/addyosmani/status/2132737146096353512) by Addy Osmani, who works on Claude Code at Anthropic. His example is *Shred The Halls*, a 3D snowboarding game, and I borrow several of its stories below. You can adopt the practices one at a time.
+
+## 1. Give your agent the means to verify its own work
+
+This is probably the practice with the best return on investment. Beyond asking Claude for a feature, give it what it needs to check that the feature works:
+
+- A way to launch the application.
+- Tests it can run by itself.
+- Access to the logs.
+- Screenshots or demo videos.
+- Scenarios covering the main user journeys.
+
+**Don't only ask your agent to produce code. Ask it to prove that the code works.**
+
+<VerifyLoop />
+
+## 2. Think in goals, not in small tasks
+
+With recent models, it pays to change how you phrase requests. Before cutting a project into dozens of instructions, describe the result you want:
+
+- The problem to solve.
+- The expected user experience.
+- The essential features.
+- The level of quality you are aiming for.
+
+Then let Claude propose an architecture and an implementation strategy. Planning and technical review still matter; the point is to leave the agent enough room to think about the whole problem.
+
+**Describe the expected result, not only the steps to execute.**
+
+## 3. Build your application so an agent can drive it
+
+We design applications for human users. When agents work on them too, they need handles of their own:
+
+- **Seeded randomness:** the same seed replays exactly the same scenario.
+- **A controllable clock:** hours or days pass without waiting for them.
+- **An autopilot:** the agent walks through a scenario without a human at the keyboard.
+- **A test database:** the application starts in a precise, known state.
+
+Osmani's game shows the payoff. With these handles, Claude played it 36 times in about ten seconds: four riders, three modes, three kinds of input. In race mode, two of the four riders could win by simply holding the up arrow. The code ran without errors, but the game was broken.
+
+<PlaytestGrid />
+
+### Write the procedure down as a skill
+
+A `/verify` skill documents how to launch the application, run the tests and read the results. Here is a minimal version to adapt, in `.claude/skills/verify/SKILL.md`:
+
+```markdown
+---
+name: verify
+description: Launch the app and prove that a change works. Use after any code change.
+---
+
+1. Run `pnpm test` and `pnpm lint`. Stop on the first failure.
+2. Start the app with `pnpm dev` and wait until it responds.
+3. Walk through the user journey affected by the change.
+4. Read the server logs and the browser console.
+5. Report the commands run, their output and one screenshot per journey.
+
+Never edit a test to make it pass. If a test looks wrong, stop and explain why.
+```
+
+You can also set a measurable target with [`/goal`](https://code.claude.com/docs/en/goal). After each turn, a separate, smaller model decides whether the condition is met. It only sees the conversation: it runs no commands and reads no files. So the condition should require Claude to print its evidence:
+
+```text
+/goal every test in tests/checkout passes, with the full test output printed,
+and no file under tests/ was modified. Stop after 20 turns.
+```
+
+<Callout type="warning" title="Protect the referee">
+An agent must not be able to change its own success criteria because it is failing. An instruction helps, but it is not a barrier: review every change to the test files, and run the reference tests in CI.
+</Callout>
+
+## 4. Split work between agents with intent
+
+More agents do not automatically mean better results. The real question is how to distribute the work and the context. I keep three approaches:
+
+- **Full context:** a sub-agent receives the history it needs to explore a feature or build an alternative in parallel.
+- **Minimal context:** an independent agent reviews the code without being told the decisions behind it.
+- **Targeted work:** several agents each stress-test a precise area of the application.
+
+I particularly like having an independent agent try to break another one's work. It limits bias, and you no longer depend only on the judgment of the agent that wrote the code.
+
+My advice: **favor distinct responsibilities over a larger number of agents.** Osmani's 36-run playtest used a single session and no sub-agents.
+
+<AgentContexts />
+
+## 5. Use Git worktrees to run several sessions
+
+When several Claude Code sessions share one directory, they quickly step on each other's files. Git worktrees give the same repository several working directories, each on its own branch:
+
+```bash
+git worktree add ../app-feature -b feature
+git worktree add ../app-refactor -b refactor
+git worktree add --detach ../app-review
+```
+
+One agent develops a feature, another works on a refactor, and a third session reviews code.
+
+A worktree isolates files, not everything else. Two sessions can still fight over port 3000 or migrate the same database, so give each worktree its own ports, databases and environment variables.
+
+<WorktreeLanes />
+
+## 6. Give your project a persistent memory
+
+Sessions do not last forever. Context gets compacted, and important decisions can disappear from the summary. Project knowledge should not live only in a conversation.
+
+| File | Question it answers | Content |
+|---|---|---|
+| `CLAUDE.md` | How do we work here? | Architecture, conventions, commands, security rules, technical constraints, validation procedures |
+| `NOTES.md` | Why is it like this, and what is next? | Current goals, decisions and their reasons, problems met, abandoned approaches, remaining work |
+
+Claude Code loads `CLAUDE.md` by itself. `NOTES.md` is only a convention, so add a line to `CLAUDE.md` asking Claude to read it at the start and update it before finishing.
+
+Abandoned approaches deserve their place in there: without them, the next session may well try the same dead end again.
+
+**A new session must be able to resume the work without the previous one's history.**
+
+<ProjectMemory />
+
+## 7. Use interactive prototypes for visual decisions
+
+A text description is a poor way to choose a camera distance, the proportions of a component or the feel of an animation. Rather than piling up prompts and edits in the final application, ask Claude for a small web page with:
+
+- Sliders to change the parameters.
+- Buttons to switch between variants.
+- An immediate preview.
+- A button that copies the chosen settings as a prompt.
+
+This separates exploration from implementation: you settle the visual direction first, then hand exact values to the agent that builds it.
+
+## 8. Explore property-based testing and TLA+
+
+Classic tests check scenarios you thought of in advance. Some bugs only appear when events follow each other in a particular order: an autosave during a sync, a disconnection in the middle of an operation, a restart during a state transition.
+
+**Property-based testing.** Tools like Hypothesis in Python or fast-check in JavaScript generate many inputs to check that a property always holds.
+
+**TLA+.** It models a system's states, transitions and invariants, then explores the sequences of events that could break them.
+
+*Shred The Halls* had exactly this kind of bug. The game saved the score after a three-second celebration. Pausing and restarting during those three seconds skipped the save. All 36 automated runs missed it, because an autopilot never gets impatient. A short TLA+ model found it in four steps.
+
+<LostSave />
+
+Not every application needs a TLA+ model. Keep it for cases where the complexity of the states and interactions justifies it.
+
+One rule matters: **when a model finds a counterexample, reproduce it in the code with a test before fixing it.** The model can be wrong too.
+
+## 9. Turn repetitive tasks into automation
+
+If you explain the same thing to your agent several times, part of your workflow is probably asking to be automated.
+
+| What keeps happening | What it can become |
+|---|---|
+| The same lint error, fixed again | A lint rule |
+| A bug you just discovered | A regression test |
+| A procedure you keep repeating | A skill |
+| An action required at a fixed point in the session | A hook |
+| A recurring check | A scheduled task |
+
+Each session can then leave your development environment a little better than it found it.
+
+## 10. Move long tasks to the cloud
+
+Not everything requires you to stay in front of the terminal. Cloud sessions keep running independently of your computer.
+
+| Good candidates for the cloud | Better kept local |
+|---|---|
+| Long test campaigns | Work that needs a GPU |
+| Video generation that can run slowly | Access through a VPN |
+| Technical explorations | A device simulator |
+| Development with no local hardware needs | Anything tied to your own machine |
+
+Video is a trade-off: without a GPU, Osmani's cloud sessions took one to three seconds to render each frame. That is fine overnight, less so while you wait.
+
+Before leaving an agent unattended, protect your main branch, configure your CI and limit the permissions it receives.
+
+## Conclusion: stop only improving your prompts
+
+My main lesson from these experiments is that **productivity with development agents does not depend only on their ability to generate code. It also depends on the environment we let them work in.**
+
+An agent must be able to understand the project, make decisions, reach the right tools, do the work, verify the results and keep what it needs to continue. That combination is what turns a programming assistant into a development agent.
+
+I think we should gradually spend as much time building good working environments for our agents as we do improving our prompts.
+
+**My advice:** pick a feature slightly more ambitious than usual, and give Claude the means to build it and, above all, to verify it. Watch what it lacks to be autonomous, then improve your environment accordingly.
+
+---
+
+*Inspired by Addy Osmani, [How I use Claude Code to build apps](https://x.com/addyosmani/status/2132737146096353512), December 2026.*
